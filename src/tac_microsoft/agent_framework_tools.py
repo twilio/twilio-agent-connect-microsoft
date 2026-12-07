@@ -120,7 +120,7 @@ async def interstitial_filler(filler_words: str) -> AsyncGenerator[dict[str, Any
         filler_words: The creative, context-aware filler sentence to speak
             while waiting for tool results.
     """
-    _logger.info(f"Invoked tool: interstitial_filler with {filler_words}")
+    _logger.info("Invoked tool: interstitial_filler")
     yield {
         "tool": "interstitial_filler",
         "output": filler_words,
