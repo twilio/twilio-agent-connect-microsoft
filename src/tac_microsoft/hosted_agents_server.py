@@ -164,6 +164,10 @@ class TACHostedAgentsApp:
     ``voice_websocket_path`` / ``voice_action_path``). Configure a welcome
     greeting via ``VoiceChannelConfig.default_twiml_options`` on the voice
     channel.
+
+    **This server does not validate `X-Twilio-Signature`.** Its routes must
+    only be reachable through a gateway that does, such as the Azure API
+    Management policies in the Hosted Agents deployment example.
     """
 
     def __init__(

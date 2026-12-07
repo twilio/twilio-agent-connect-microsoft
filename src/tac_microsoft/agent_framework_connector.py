@@ -369,11 +369,13 @@ class AgentFrameworkConnector:
             result = await agent.run(message, session=af_session)
             await channel.send_response(context.conversation_id, result.text, role="assistant")
         except Exception as e:
+            # The exception text can echo the request, so log only its type.
+            # The exception itself reaches the on_error hook.
             logger.error(
                 "Error processing messaging message",
                 conversation_id=context.conversation_id,
                 channel=context.channel,
-                exc_info=True,
+                error_type=type(e).__name__,
             )
             await channel.send_response(
                 context.conversation_id,
@@ -444,11 +446,12 @@ class AgentFrameworkConnector:
             logger.info("Stream interrupted", conversation_id=conv_id)
             raise
         except Exception as e:
+            # The exception text can echo the request, so log only its type.
+            # The exception itself reaches the on_error hook.
             logger.error(
                 "Error during streaming",
                 conversation_id=conv_id,
-                exc_info=True,
-                error=str(e),
+                error_type=type(e).__name__,
             )
             self._cleanup_voice_agent(conv_id)
             yield self._get_error_response(e, context)

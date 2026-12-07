@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlencode
+
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_HOSTNAME = re.compile(rf"{_LABEL}(?:\.{_LABEL})*(?::[0-9]{{1,5}})?")
 
 
 class VoiceLiveError(Exception):
@@ -21,7 +26,9 @@ class VoiceLiveConfig:
 
     Args:
         endpoint: Azure resource hostname, e.g.
-            ``"your-resource.services.ai.azure.com"``.
+            ``"your-resource.services.ai.azure.com"``. A hostname only, with
+            an optional port: a scheme, path, query or user info raises
+            ``ValueError``.
         model: Voice Live model name, e.g. ``"gpt-4o"``.
         api_key: API key for authentication (mutually exclusive with
             *credential*).
@@ -59,8 +66,10 @@ class VoiceLiveConfig:
     max_response_output_tokens: int | str | None = None
 
     def __post_init__(self) -> None:
-        """Resolve any TACTool objects in *tools* to dict definitions."""
+        """Validate the endpoint and resolve TACTool objects in *tools* to dicts."""
         from tac.tools.base import TACTool
+
+        self._validate_endpoint()
 
         resolved: list[dict[str, Any]] = []
         for tool in self.tools:
@@ -73,8 +82,14 @@ class VoiceLiveConfig:
 
     @property
     def ws_url(self) -> str:
-        """Build the Voice Live WebSocket URL."""
-        return (
-            f"wss://{self.endpoint}/voice-live/realtime"
-            f"?api-version={self.api_version}&model={self.model}"
-        )
+        """Build the Voice Live WebSocket URL, always ``wss://`` to the configured host."""
+        self._validate_endpoint()
+        query = urlencode({"api-version": self.api_version, "model": self.model})
+        return f"wss://{self.endpoint}/voice-live/realtime?{query}"
+
+    def _validate_endpoint(self) -> None:
+        if not _HOSTNAME.fullmatch(self.endpoint):
+            raise ValueError(
+                "VoiceLiveConfig.endpoint must be a hostname such as "
+                "'your-resource.services.ai.azure.com', without a scheme or path"
+            )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -69,8 +70,6 @@ class TestFileAgentSessionStore:
         path = tmp_path / "conv_1.json"
         assert path.exists()
         # File content is valid JSON
-        import json
-
         json.loads(path.read_text())
 
     async def test_save_then_load_roundtrip(self, tmp_path: Path) -> None:
@@ -95,6 +94,73 @@ class TestFileAgentSessionStore:
         store = FileAgentSessionStore(storage_dir=tmp_path)
         # Should be a no-op, not an error.
         await store.delete("never_saved")
+
+    async def test_accepts_conversation_and_call_ids(self, tmp_path: Path) -> None:
+        store = FileAgentSessionStore(storage_dir=tmp_path)
+        for session_id in ("conv_conversation_01jz8k3m4n5p6q7r8s9t0v1w2x", "CA" + "0" * 32):
+            await store.save(session_id, AgentSession(session_id=session_id))
+            assert (tmp_path / f"{session_id}.json").exists()
+
+
+UNSAFE_SESSION_IDS = [
+    "../outside",
+    "../../outside",
+    "sessions/../../outside",
+    "/tmp/outside",
+    "nested/outside",
+    "nested\\outside",
+    "..",
+    ".",
+    "",
+    "conv_1\n",
+    "x" * 129,
+]
+
+
+class TestFileAgentSessionStorePathTraversal:
+    """Session IDs must never name a file outside ``storage_dir``."""
+
+    @pytest.fixture
+    def storage(self, tmp_path: Path) -> Path:
+        return tmp_path / "sessions"
+
+    @pytest.mark.parametrize("session_id", UNSAFE_SESSION_IDS)
+    async def test_save_rejects_unsafe_id(self, storage: Path, session_id: str) -> None:
+        store = FileAgentSessionStore(storage_dir=storage)
+
+        with pytest.raises(ValueError):
+            await store.save(session_id, AgentSession(session_id="conv_1"))
+
+        written = [p for p in storage.parent.rglob("*") if p.is_file()]
+        assert written == []
+
+    @pytest.mark.parametrize("session_id", UNSAFE_SESSION_IDS)
+    async def test_load_rejects_unsafe_id(self, storage: Path, session_id: str) -> None:
+        outside = storage.parent / "outside.json"
+        outside.write_text(json.dumps(AgentSession(session_id="victim").to_dict()))
+        store = FileAgentSessionStore(storage_dir=storage)
+
+        with pytest.raises(ValueError):
+            await store.load(session_id)
+
+    @pytest.mark.parametrize("session_id", UNSAFE_SESSION_IDS)
+    async def test_delete_rejects_unsafe_id(self, storage: Path, session_id: str) -> None:
+        outside = storage.parent / "outside.json"
+        outside.write_text("{}")
+        store = FileAgentSessionStore(storage_dir=storage)
+
+        with pytest.raises(ValueError):
+            await store.delete(session_id)
+
+        assert outside.exists()
+
+    async def test_absolute_path_is_not_read(self, storage: Path) -> None:
+        outside = storage.parent / "outside.json"
+        outside.write_text(json.dumps(AgentSession(session_id="victim").to_dict()))
+        store = FileAgentSessionStore(storage_dir=storage)
+
+        with pytest.raises(ValueError):
+            await store.load(str(outside.with_suffix("")))
 
 
 @pytest.mark.asyncio
