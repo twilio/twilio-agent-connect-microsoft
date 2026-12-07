@@ -87,7 +87,7 @@ tests/                                  # pytest suite (native asyncio mode)
 
 ```toml
 dependencies = [
-    "twilio-agent-connect>=2.1.0,<3",
+    "twilio-agent-connect>=2.7.0,<3",
 ]
 ```
 
