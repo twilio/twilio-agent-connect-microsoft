@@ -9,6 +9,7 @@ We'd love for you to contribute to our source code and to make `twilio-agent-con
 - [Documentation Fixes](#want-a-doc-fix)
 - [Submission Guidelines](#submission-guidelines)
 - [Coding Rules](#coding-rules)
+- [Security](#security)
 
 ## Code of Conduct
 
@@ -112,5 +113,30 @@ If one of those jobs fails, its job summary shows the commands to reproduce it l
 
 1. Keep supporting that version: avoid or guard the SDK API that is missing or different there.
 2. Drop it on purpose: raise the lower bound of every `twilio-agent-connect` requirement in `pyproject.toml` and run `uv lock`. The matrix follows the new range automatically.
+
+## Security
+
+### Secure Coding Practice
+
+Contributions follow the [OWASP Secure Coding Practices Quick Reference Guide](https://owasp.org/www-project-secure-coding-practices-quick-reference-guide/), plus these project rules:
+
+- **Validate inbound Twilio requests** - `AgentFrameworkConnector` and `VoiceLiveConnector` add no routes of their own: their channels are served by the core SDK's `TACFastAPIServer`, which checks the `X-Twilio-Signature` of its webhook routes and of the voice WebSocket handshake against the configured Auth Token. `TACHostedAgentsApp` (`src/tac_microsoft/hosted_agents_server.py`) does not check signatures itself, so its `/invocations` and `/invocations_ws` routes must only be reachable through a gateway that does. The Hosted Agents deploy sample does this in Azure API Management (`deploy/agent_framework_hosted_agents/infra/policies/`): a missing or invalid signature gets a 401, the Auth Token is read from Key Vault, and requests reach Foundry with APIM's managed-identity token. Keep that validation in front of any deployment of `TACHostedAgentsApp`, and protect any new inbound route the same way, or with `build_http_signature_dependency` or `build_websocket_signature_dependency` from `tac.server`.
+- **Keep content and credentials out of logs** - Never log message bodies, transcripts, memory context, tool arguments or results, credentials, API keys or `Authorization` headers, or unmasked phone numbers and emails. Log metadata instead, such as IDs and the `message_length` and `response_length` the connectors log. Log through the core SDK's `get_logger()` (`tac.core.logging`, also exported as `tac.get_logger`), whose formatters scrub phone and email patterns as a safety net, and mask any address you do need with `mask_phone`, `mask_email` or `mask_address` (`tac.utils.redaction`).
+- **Credentials come from configuration** - Twilio credentials come only through `TACConfig` or `TACConfig.from_env()`. Azure services take either an API key from configuration or an `azure-identity` credential such as `DefaultAzureCredential`: `VoiceLiveConfig(api_key=...)` or `VoiceLiveConfig(credential=...)`, `CosmosDBAgentSessionStore(credential=...)`, and the chat client an app builds for Agent Framework. The examples and deploy samples read these from environment variables. Never put real credentials in code, examples, tests or fixtures: use obvious placeholders such as `"SK" + "0" * 32` or `test-key`, and keep `.env` files out of commits (only `.env.example` and `.env.template` files are committed). Secret scanning with push protection is enabled on this repository.
+- **Call configured hosts only** - The package connects only to hosts set in configuration: Voice Live at `wss://<endpoint>/voice-live/realtime` from `VoiceLiveConfig.endpoint`, Cosmos DB through the `azure-cosmos` client at the configured account endpoint, and Twilio through the core SDK's clients. Agent Framework agents call whatever chat client the app's `create_agent` builds, and `TACHostedAgentsApp` builds its ConversationRelay URLs from `TACConfig.voice_public_domain`. Never build a host from webhook, message or tool input.
+- **Validate input at the boundary** - `TACHostedAgentsApp` accepts only a JSON object that is a Conversation Orchestrator event with a known `eventType` and a `data` object, or a voice webhook with a `CallSid`, and answers anything else with a 400. It also rejects a request whose `agent_session_id` doesn't match the conversation ID in the body, drops retries with a seen `i-twilio-idempotency-token` (in a bounded cache), and URL-encodes the `CallSid` before putting it in the WebSocket URL. Webhook bodies are then parsed by the core SDK channels with its Pydantic models. In new code, URL-encode (`urllib.parse.quote(value, safe="")`) or validate an ID before putting it in a URL or a file path.
+- **Locked and pinned dependencies** - Dependencies are locked in `uv.lock`, and CI installs with `uv sync --frozen`, so commit the lock file with any dependency change. CI's `Lockfile Hygiene` job also scans `uv.lock`. Dependabot opens weekly update PRs for uv, GitHub Actions and each deploy sample's pip requirements, and Dependabot security updates are enabled. GitHub Actions are pinned to full commit SHAs with the version in a comment; pin new ones the same way.
+- **Reviewed changes only** - `main` takes changes only through pull requests, with a code owner's approval (new pushes dismiss earlier approvals) and the required `All Checks Passed` status check. Force pushes to and deletion of `main` are blocked.
+
+### Security Tests
+
+These tests run in CI with the rest of `make test`:
+
+- **Inbound payload validation** - `tests/test_hosted_agents_server.py`:
+  - `TestCoWebhookDispatch::test_rejects_non_co_payload`, `test_invalid_json_returns_400` and `test_rejects_session_id_conversation_id_mismatch` (each gets a 400 and reaches no channel).
+  - `TestCoWebhookDispatch::test_dedups_by_idempotency_token` and `TestIdempotencyCache::test_evicts_oldest_at_capacity` (a retry is processed once, and the cache stays bounded).
+  - `TestVoiceTwimlDispatch::test_voice_twiml_url_encodes_call_sid`.
+
+New security-relevant behaviour comes with a test listed here.
 
 [github]: https://github.com/twilio/twilio-agent-connect-microsoft
