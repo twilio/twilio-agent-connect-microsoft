@@ -19,6 +19,44 @@ from .voice_live_types import VoiceLiveConfig, VoiceLiveError
 
 logger = get_logger(__name__)
 
+_JSON_TYPES: dict[str, tuple[type, ...]] = {
+    "string": (str,),
+    "integer": (int,),
+    "number": (int, float),
+    "boolean": (bool,),
+    "array": (list,),
+    "object": (dict,),
+}
+
+
+def _parse_arguments(arguments: str, parameters: dict[str, Any]) -> dict[str, Any] | None:
+    """Parse a tool call's JSON arguments and check them against its declared parameters.
+
+    Returns ``None`` when the arguments are not a JSON object, name a parameter
+    the tool doesn't declare, miss a required one, or give one the wrong JSON type.
+    """
+    try:
+        kwargs = json.loads(arguments) if arguments else {}
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(kwargs, dict):
+        return None
+
+    properties = parameters.get("properties") or {}
+    if any(key not in properties for key in kwargs):
+        return None
+    if any(key not in kwargs for key in parameters.get("required", [])):
+        return None
+    for key, value in kwargs.items():
+        expected = _JSON_TYPES.get(properties[key].get("type"))
+        if expected is None:
+            continue
+        if isinstance(value, bool) and bool not in expected:
+            return None
+        if not isinstance(value, expected):
+            return None
+    return kwargs
+
 
 class VoiceLiveSession:
     """Wraps a single WebSocket connection to Voice Live.
@@ -43,6 +81,7 @@ class VoiceLiveSession:
         self._ws: websockets.ClientConnection | None = None
         self._response_in_progress = False
         self._lock = asyncio.Lock()
+        self._tool_parameters = self._declared_parameters(config.tools)
 
     # ------------------------------------------------------------------
     # Connection
@@ -85,6 +124,7 @@ class VoiceLiveSession:
             session_cfg["instructions"] = instr
 
         tool_defs = tools if tools is not None else self._config.tools
+        self._tool_parameters = self._declared_parameters(tool_defs)
         if tool_defs:
             session_cfg["tools"] = [self._normalize_tool(t) for t in tool_defs]
 
@@ -226,26 +266,39 @@ class VoiceLiveSession:
     # ------------------------------------------------------------------
 
     async def _execute_tool(self, name: str, call_id: str, arguments: str) -> None:
-        """Execute a tool and send the result back to Voice Live."""
+        """Execute a tool and send the result back to Voice Live.
+
+        The tool runs only if it was declared to the session and its arguments
+        match the declared parameters. Arguments and results are never logged.
+        """
         executor = self._config.tool_executors.get(name)
-        if executor is None:
+        parameters = self._tool_parameters.get(name)
+        kwargs = None if parameters is None else _parse_arguments(arguments, parameters)
+        if executor is None or parameters is None:
             result = json.dumps({"error": f"Tool '{name}' not found"})
             logger.warning(
                 "Tool executor not found",
                 tool_name=name,
                 session_id=self._session_id,
             )
+        elif kwargs is None:
+            result = json.dumps({"error": f"Invalid arguments for tool '{name}'"})
+            logger.warning(
+                "Tool arguments rejected",
+                tool_name=name,
+                session_id=self._session_id,
+            )
         else:
             try:
-                kwargs = json.loads(arguments) if arguments else {}
                 raw_result = await executor(**kwargs)
                 result = raw_result if isinstance(raw_result, str) else json.dumps(raw_result)
             except Exception as e:
+                # The exception text can echo the arguments, so log only its type.
                 logger.error(
                     "Tool execution failed",
                     tool_name=name,
                     session_id=self._session_id,
-                    exc_info=True,
+                    error_type=type(e).__name__,
                 )
                 result = json.dumps({"error": str(e)})
 
@@ -306,6 +359,16 @@ class VoiceLiveSession:
                 "parameters": func.get("parameters", {}),
             }
         return tool
+
+    @classmethod
+    def _declared_parameters(cls, tools: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        """Map each declared tool's name to its JSON Schema parameters."""
+        declared: dict[str, dict[str, Any]] = {}
+        for tool in tools:
+            normalized = cls._normalize_tool(tool)
+            if "name" in normalized:
+                declared[normalized["name"]] = normalized.get("parameters") or {}
+        return declared
 
     async def _get_auth_headers(self) -> dict[str, str]:
         """Build authentication headers for the WebSocket connection."""

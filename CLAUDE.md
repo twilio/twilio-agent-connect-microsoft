@@ -131,7 +131,7 @@ The connector owns the `VoiceChannel`, so these voice features are used directly
 `AgentSessionStore` is a Protocol (`load` / `save`). Three implementations ship (the file and Cosmos stores also add `delete`):
 
 - `InMemoryAgentSessionStore` — default, single-instance only.
-- `FileAgentSessionStore` — JSON on disk, good for local dev.
+- `FileAgentSessionStore` — JSON on disk, good for local dev. Session IDs are limited to letters, digits, `_` and `-` so they can't name a path outside `storage_dir`.
 - `CosmosDBAgentSessionStore` — Azure Cosmos DB for NoSQL; suitable for horizontally-scaled production (lazy-init, auto-creates DB + container, TTL supported).
 
 Custom implementations (Redis, DynamoDB, Postgres, etc.) just need to satisfy the protocol.

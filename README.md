@@ -72,6 +72,8 @@ pip install twilio-agent-connect-microsoft[hosted-agents]
 
 The `hosted-agents` extra provides the Hosted Agents runtime (`TACHostedAgentsApp`) and includes `tac[server]`, so a separate `server` extra isn't needed. `TACHostedAgentsApp` hosts any TAC connector, so add the extra for the connector you want — e.g. `[hosted-agents,agent-framework]` (as the [deployment example](deploy/agent_framework_hosted_agents/README.md) does) or `[hosted-agents,voice-live]`. Or pair it with TAC core to host an agent built on any other SDK.
 
+> **Signature validation:** `TACHostedAgentsApp` does not check `X-Twilio-Signature`. Its `/invocations` and `/invocations_ws` routes must only be reachable through a gateway that validates the signature of every Twilio request, as the [deployment example](deploy/agent_framework_hosted_agents/README.md)'s Azure API Management policies do. Don't expose them directly.
+
 ### Development
 
 ```bash

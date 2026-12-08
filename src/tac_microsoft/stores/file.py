@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from agent_framework import AgentSession
+
+_SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 class FileAgentSessionStore:
@@ -14,6 +17,10 @@ class FileAgentSessionStore:
     Each session is written to ``{storage_dir}/{session_id}.json``
     using Agent Framework's built-in ``AgentSession.to_dict()`` /
     ``from_dict()`` serialisation.
+
+    Session IDs may only contain letters, digits, ``_`` and ``-`` (up to
+    128 characters), so an ID can never name a file outside
+    ``storage_dir``. Any other ID raises ``ValueError``.
 
     Suitable for single-instance deployments and local development.
     For horizontal scaling, use :class:`CosmosDBAgentSessionStore` or
@@ -29,6 +36,8 @@ class FileAgentSessionStore:
         self._storage_dir.mkdir(parents=True, exist_ok=True)
 
     def _path(self, session_id: str) -> Path:
+        if not _SESSION_ID.fullmatch(session_id):
+            raise ValueError("Invalid session ID for FileAgentSessionStore")
         return self._storage_dir / f"{session_id}.json"
 
     async def load(self, session_id: str) -> AgentSession | None:
