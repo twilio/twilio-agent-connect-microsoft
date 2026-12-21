@@ -91,7 +91,7 @@ graph LR
 - [Azure Developer CLI](https://learn.microsoft.com/en-us/azure/developer/azure-developer-cli/install-azd) (`azd`)
 - Azure CLI (`az`) installed and logged in
 - Docker installed and running
-- Python 3.10+ with `pip`
+- Python 3.11+ with `pip`
 - Azure subscription with:
   - Azure OpenAI deployment (GPT-4o recommended)
   - Permission to create Container Apps, Cosmos DB, and Container Registry

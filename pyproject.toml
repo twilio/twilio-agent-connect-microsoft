@@ -3,7 +3,7 @@ name = "twilio-agent-connect-microsoft"
 version = "2.0.0"
 description = "Azure integrations for Twilio Agent Connect (TAC) - connectors for Azure AI agent services"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
     { name = "Twilio", email = "help@twilio.com" }
@@ -14,7 +14,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -22,7 +21,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "twilio-agent-connect>=2.7.0,<3",
+    "twilio-agent-connect>=2.8.0,<3",
     "pydantic>=2.0.0",
     "python-dotenv",
     "truststore>=0.10.4",
@@ -31,7 +30,7 @@ dependencies = [
 [project.optional-dependencies]
 # FastAPI-based TAC Server (uses TAC core's server extras)
 server = [
-    "twilio-agent-connect[server]>=2.7.0,<3",
+    "twilio-agent-connect[server]>=2.8.0,<3",
 ]
 
 # Microsoft Agent Framework connector
@@ -52,7 +51,7 @@ voice-live = [
 # so this extra does NOT need tac[server]. The Starlette types the server
 # uses come transitively from azure-ai-agentserver-core.
 hosted-agents = [
-    "twilio-agent-connect>=2.7.0,<3",
+    "twilio-agent-connect>=2.8.0,<3",
     "azure-ai-agentserver-invocations>=1.0.0b4,<2",
     "azure-ai-agentserver-core>=2.0.0b4,<3",
 ]
@@ -70,7 +69,7 @@ dev = [
     "azure-cosmos>=4.7.0",
     "websockets>=13.0",
     # Server dependencies (via TAC core)
-    "twilio-agent-connect[server]>=2.7.0,<3",
+    "twilio-agent-connect[server]>=2.8.0,<3",
     # Hosted Agents server (tac[server] is already pulled in above).
     "azure-ai-agentserver-invocations>=1.0.0b4,<2",
     "azure-ai-agentserver-core>=2.0.0b4,<3",
@@ -124,7 +123,7 @@ prerelease = "allow"
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "C4", "UP", "N"]
@@ -140,7 +139,7 @@ known-first-party = ["tac_microsoft"]
 combine-as-imports = true
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 # Pydantic models (TwiMLOptions, channel configs, etc.) come from core `tac`.
 # The pydantic plugin teaches mypy that `Field(None, ...)` supplies a default,
 # so partial construction (e.g. TwiMLOptions(language=...)) type-checks. Mirrors
