@@ -75,7 +75,7 @@ tests/                                  # pytest suite (native asyncio mode)
 
 ## Code Conventions
 
-- **Python 3.10+**: `requires-python` is `>=3.10`. Use modern syntax (`str | None`, `list[str]`) with `from __future__ import annotations`.
+- **Python 3.11+**: `requires-python` is `>=3.11`. Use modern syntax (`str | None`, `list[str]`) with `from __future__ import annotations`.
 - **mypy**: `disallow_untyped_defs` and `disallow_incomplete_defs` are on, so every function needs full type hints. The `pydantic.mypy` plugin is enabled to match core TAC.
 - **ruff**: Line length 100, rule sets `E W F I B C4 UP N`, isort ordering with `tac_microsoft` as first-party.
 - **Imports from TAC**: Always import from the `tac` package; never import TAC classes from internal `tac_microsoft` paths.
@@ -87,7 +87,7 @@ tests/                                  # pytest suite (native asyncio mode)
 
 ```toml
 dependencies = [
-    "twilio-agent-connect>=2.7.0,<3",
+    "twilio-agent-connect>=2.8.0,<3",
 ]
 ```
 

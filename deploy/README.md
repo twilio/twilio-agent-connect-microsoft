@@ -87,7 +87,7 @@ azd up
 
 Teardown: `azd down --purge`.
 
-**Prerequisites:** `azd` v1.18.0+, Azure CLI (`az`), Docker, Python 3.10+
+**Prerequisites:** `azd` v1.18.0+, Azure CLI (`az`), Docker, Python 3.11+
 (Hosted Agents additionally uses `make`; see its guide).
 
 For local development and testing, see [`getting_started/README.md`](https://github.com/twilio/twilio-agent-connect-microsoft/blob/main/getting_started/README.md)
