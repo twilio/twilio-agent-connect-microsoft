@@ -292,7 +292,7 @@ Tests live in `tests/` and use pytest with `asyncio_mode = auto` (see `pytest.in
 - Mock `TAC`, channels and Azure clients with `AsyncMock` / `MagicMock` rather than calling Azure APIs
 - Treat the tool factories as thin wrappers around `tac.tools`: test the wiring, not core's behavior
 
-CI's `TAC Compat` matrix also runs lint, mypy and tests against the latest patch of each `twilio-agent-connect` minor in the `pyproject.toml` range (`.github/scripts/tac_versions.py`), so code must work on the oldest supported minor, not just the locked one. The matrix runs on Python 3.10, the oldest version this package supports. Reproduce and fix steps: CONTRIBUTING.md, "SDK Compatibility Checks".
+CI's `TAC Compat` matrix also runs lint, mypy and tests against the latest patch of each `twilio-agent-connect` minor in the `pyproject.toml` range (`.github/scripts/tac_versions.py`), so code must work on the oldest supported minor, not just the locked one. Each version runs on the oldest Python that both this package and that release support (for example 3.11 for a release that requires it); a release no supported Python can install is skipped. Reproduce and fix steps: CONTRIBUTING.md, "SDK Compatibility Checks".
 
 ## Updating TAC Dependency
 
