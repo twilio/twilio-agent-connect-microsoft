@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-microsoft/2.0.0/">
+        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-microsoft/2.1.0/">
       
       
       
@@ -1207,7 +1207,7 @@
   </h2>
 
   <div align="center">
-    <a href="https://github.com/twilio/twilio-agent-connect-microsoft"><img alt="Python SDK" src="https://img.shields.io/badge/Python-3.10+-3776AB.svg"/></a>
+    <a href="https://github.com/twilio/twilio-agent-connect-microsoft"><img alt="Python SDK" src="https://img.shields.io/badge/Python-3.11+-3776AB.svg"/></a>
     <a href="https://github.com/twilio/twilio-agent-connect-microsoft/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-green.svg"/></a>
     <a href="https://github.com/twilio/twilio-agent-connect-microsoft/actions/workflows/ci.yml"><img alt="CI Status" src="https://github.com/twilio/twilio-agent-connect-microsoft/actions/workflows/ci.yml/badge.svg"/></a>
     <a href="https://github.com/twilio/twilio-agent-connect-microsoft/tree/main/getting_started/examples"><img alt="Getting Started" src="https://img.shields.io/badge/Getting%20Started-Examples-F22F46.svg"/></a>
@@ -1254,6 +1254,9 @@
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>twilio-agent-connect-microsoft<span class="o">[</span>hosted-agents<span class="o">]</span>
 </code></pre></div>
 <p>The <code>hosted-agents</code> extra provides the Hosted Agents runtime (<code>TACHostedAgentsApp</code>) and includes <code>tac[server]</code>, so a separate <code>server</code> extra isn't needed. <code>TACHostedAgentsApp</code> hosts any TAC connector, so add the extra for the connector you want — e.g. <code>[hosted-agents,agent-framework]</code> (as the <a href="deploy/agent_framework_hosted_agents/">deployment example</a> does) or <code>[hosted-agents,voice-live]</code>. Or pair it with TAC core to host an agent built on any other SDK.</p>
+<blockquote>
+<p><strong>Signature validation:</strong> <code>TACHostedAgentsApp</code> does not check <code>X-Twilio-Signature</code>. Its <code>/invocations</code> and <code>/invocations_ws</code> routes must only be reachable through a gateway that validates the signature of every Twilio request, as the <a href="deploy/agent_framework_hosted_agents/">deployment example</a>'s Azure API Management policies do. Don't expose them directly.</p>
+</blockquote>
 <h3 id="development">Development<a class="headerlink" href="#development" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/twilio/twilio-agent-connect-microsoft.git
 <span class="nb">cd</span><span class="w"> </span>twilio-agent-connect-microsoft

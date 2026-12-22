@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-microsoft/2.0.0/api/server/">
+        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-microsoft/2.1.0/api/server/">
       
       
         <link rel="prev" href="../connectors/">
@@ -1029,6 +1029,9 @@ APIM rewrites that down to <code>/invocations_ws</code> on the Foundry backend.<
 <code>voice_websocket_path</code> / <code>voice_action_path</code>). Configure a welcome
 greeting via <code>VoiceChannelConfig.default_twiml_options</code> on the voice
 channel.</p>
+<p><strong>This server does not validate <code>X-Twilio-Signature</code>.</strong> Its routes must
+only be reachable through a gateway that does, such as the Azure API
+Management policies in the Hosted Agents deployment example.</p>
 
 
 
