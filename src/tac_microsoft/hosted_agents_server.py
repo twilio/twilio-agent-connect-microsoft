@@ -15,6 +15,7 @@ two fixed routes:
   - Twilio voice TwiML form (APIM converts form → JSON before this point;
     we detect by ``CallSid`` + absent ``eventType``) → call
     ``voice_channel.handle_incoming_call(...)`` and return the TwiML XML.
+    A call to a number outside ``TACConfig.phone_numbers`` gets ``<Reject/>``.
 
 * ``/invocations_ws`` wraps the Starlette ``WebSocket`` in
   ``StarletteWebSocketAdapter`` and delegates to
@@ -46,7 +47,7 @@ from tac.channels.voice import VoiceChannel
 from tac.channels.websocket_protocol import WebSocketDisconnectError
 from tac.core.logging import get_logger
 from tac.core.tac import TAC
-from tac.models.voice import TwiMLOptions
+from tac.models.voice import TwiMLOptions, TwiMLRequest
 
 try:
     from azure.ai.agentserver.invocations import InvocationAgentServerHost
@@ -306,7 +307,8 @@ class TACHostedAgentsApp:
                 "custom_parameters": {"agent_session_id": call_sid},
             }
             twiml_xml = await self.voice_channel.handle_incoming_call(
-                host_twiml_options=TwiMLOptions(**host_options_kwargs)
+                twiml_request=TwiMLRequest.from_form(flat),
+                host_twiml_options=TwiMLOptions(**host_options_kwargs),
             )
         except Exception:
             logger.error("voice TwiML generation failed", exc_info=True)

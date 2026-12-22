@@ -136,6 +136,7 @@ These tests run in CI with the rest of `make test`:
   - `TestCoWebhookDispatch::test_rejects_non_co_payload`, `test_invalid_json_returns_400` and `test_rejects_session_id_conversation_id_mismatch` (each gets a 400 and reaches no channel).
   - `TestCoWebhookDispatch::test_dedups_by_idempotency_token` and `TestIdempotencyCache::test_evicts_oldest_at_capacity` (a retry is processed once, and the cache stays bounded).
   - `TestVoiceTwimlDispatch::test_voice_twiml_url_encodes_call_sid`.
+  - `TestInboundNumberCheck` (a call to a number outside `TACConfig.phone_numbers` gets `<Reject/>`, before any customizer runs or conversation is created).
 - **Session store paths** - `tests/test_stores.py::TestFileAgentSessionStorePathTraversal` (`FileAgentSessionStore` rejects a session ID with `..`, a path separator or an absolute path, and never reads, writes or deletes a file outside `storage_dir`).
 - **Voice Live connection** - `tests/test_voice_live_session.py`:
   - `TestAuthHeaders` (the API key or bearer token goes only in the headers of the connection to the configured endpoint, and is never logged).
