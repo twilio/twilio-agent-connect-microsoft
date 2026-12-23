@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-microsoft/2.1.0/api/server/">
+        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-microsoft/2.1.1/api/server/">
       
       
         <link rel="prev" href="../connectors/">
@@ -894,7 +894,8 @@ two fixed routes:</p>
 <li>
 <p>Twilio voice TwiML form (APIM converts form → JSON before this point;
     we detect by <code>CallSid</code> + absent <code>eventType</code>) → call
-    <code>voice_channel.handle_incoming_call(...)</code> and return the TwiML XML.</p>
+    <code>voice_channel.handle_incoming_call(...)</code> and return the TwiML XML.
+    A call to a number outside <code>TACConfig.phone_numbers</code> gets <code>&lt;Reject/&gt;</code>.</p>
 </li>
 <li>
 <p><code>/invocations_ws</code> wraps the Starlette <code>WebSocket</code> in
