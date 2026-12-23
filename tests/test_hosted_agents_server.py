@@ -8,13 +8,17 @@ installed.
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from tac.channels.messaging import MessagingChannel
 from tac.channels.voice import VoiceChannel
-from tac.models.voice import TwiMLOptions
+from tac.context.conversation import ConversationClient
+from tac.core.config import TACConfig
+from tac.core.tac import TAC
+from tac.models.voice import TwiMLOptions, TwiMLRequest
 
 from tac_microsoft.hosted_agents_server import (
     StarletteWebSocketAdapter,
@@ -376,6 +380,183 @@ class TestVoiceTwimlDispatch:
         assert response.status_code == 200
         opts = voice.handle_incoming_call.await_args.kwargs["host_twiml_options"]
         assert "agent_session_id=CA999" in opts.websocket_url
+        twiml_request = voice.handle_incoming_call.await_args.kwargs["twiml_request"]
+        assert twiml_request.call_sid == "CA999"
+        assert twiml_request.from_number == "+15555550000"
+
+    @pytest.mark.asyncio
+    async def test_voice_twiml_passes_webhook_fields(self) -> None:
+        voice = _make_voice_channel()
+        server, _ = _build_server(voice_channel=voice)
+
+        await server._dispatch_invoke(
+            _make_request({**_voice_webhook(), "CallerCountry": "US", "StirVerstat": "A"})
+        )
+
+        twiml_request = voice.handle_incoming_call.await_args.kwargs["twiml_request"]
+        assert isinstance(twiml_request, TwiMLRequest)
+        assert twiml_request.call_sid == CALL_SID
+        assert twiml_request.from_number == CALLER
+        assert twiml_request.to_number == CONFIGURED_NUMBER
+        assert twiml_request.caller_country == "US"
+        assert twiml_request.extra == {"StirVerstat": "A"}
+
+
+# ---------------------------------------------------------------------------
+# Voice TwiML through a real TAC and VoiceChannel
+# ---------------------------------------------------------------------------
+
+CALL_SID = "CA" + "0" * 32
+CALLER = "+15555550111"
+CONFIGURED_NUMBER = "+15555550100"
+SECOND_CONFIGURED_NUMBER = "+15555550102"
+UNCONFIGURED_NUMBER = "+15555550199"
+CONFIGURATION_ID = "conv_configuration_" + "0" * 26
+CONVERSATION_ID = "conv_conversation_" + "0" * 26
+
+
+def _voice_webhook(to: str = CONFIGURED_NUMBER) -> dict[str, Any]:
+    return {"CallSid": CALL_SID, "From": CALLER, "To": to, "Direction": "inbound"}
+
+
+class _RealVoiceApp:
+    """TACHostedAgentsApp over a real TAC and VoiceChannel, with only the
+    Conversation Orchestrator API calls faked."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, *, orchestrated: bool = False) -> None:
+        self.create_conversation = AsyncMock(return_value=(CONVERSATION_ID, False))
+        monkeypatch.setattr(
+            ConversationClient,
+            "get_configuration",
+            MagicMock(return_value=MagicMock(memory_store_id=None)),
+        )
+        monkeypatch.setattr(
+            ConversationClient, "create_or_reuse_conversation", self.create_conversation
+        )
+        self.tac = TAC(
+            TACConfig(
+                account_sid="AC" + "0" * 32,
+                auth_token="test-token",
+                api_key="SK" + "0" * 32,
+                api_secret="test-secret",
+                phone_numbers=[CONFIGURED_NUMBER, SECOND_CONFIGURED_NUMBER],
+                conversation_configuration_id=CONFIGURATION_ID if orchestrated else None,
+                voice_public_domain="test.example.com/twilio",
+            )
+        )
+        self.errors: list[dict[str, Any]] = []
+        self.tac.on_error(lambda error, context: self.errors.append(context))
+        self.voice_channel = VoiceChannel(self.tac)
+        with patch(
+            "tac_microsoft.hosted_agents_server.InvocationAgentServerHost",
+            return_value=_FakeInvocationHost(),
+        ):
+            self.server = TACHostedAgentsApp(tac=self.tac, voice_channel=self.voice_channel)
+
+    async def call(self, body: dict[str, Any]) -> ET.Element:
+        response = await self.server._dispatch_invoke(_make_request(body))
+        assert response.status_code == 200
+        assert response.media_type == "application/xml"
+        return ET.fromstring(response.body)
+
+
+def _relay(twiml: ET.Element) -> ET.Element:
+    relay = twiml.find("./Connect/ConversationRelay")
+    assert relay is not None, ET.tostring(twiml)
+    return relay
+
+
+def _parameters(relay: ET.Element) -> dict[str, str]:
+    return {p.attrib["name"]: p.attrib["value"] for p in relay.findall("Parameter")}
+
+
+class TestInboundNumberCheck:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("to", [UNCONFIGURED_NUMBER, [UNCONFIGURED_NUMBER]])
+    async def test_unconfigured_number_is_rejected(
+        self, monkeypatch: pytest.MonkeyPatch, to: Any
+    ) -> None:
+        app = _RealVoiceApp(monkeypatch, orchestrated=True)
+        customizer = AsyncMock(return_value=TwiMLOptions())
+        app.voice_channel.on_inbound_call_twiml(customizer)
+
+        twiml = await app.call(_voice_webhook(to))
+
+        assert [child.tag for child in twiml] == ["Reject"]
+        customizer.assert_not_awaited()
+        app.create_conversation.assert_not_awaited()
+        assert len(app.errors) == 1
+        assert app.errors[0]["dropped_inbound"] is True
+        assert app.errors[0]["call_sid"] == CALL_SID
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "to",
+        [
+            CONFIGURED_NUMBER,
+            SECOND_CONFIGURED_NUMBER,
+            "sip:agent@example.com",
+            "client:agent",
+        ],
+    )
+    async def test_configured_number_sip_and_client_calls_connect(
+        self, monkeypatch: pytest.MonkeyPatch, to: str
+    ) -> None:
+        app = _RealVoiceApp(monkeypatch)
+
+        relay = _relay(await app.call(_voice_webhook(to)))
+
+        assert relay.attrib["url"] == (
+            f"wss://test.example.com/twilio/ws?agent_session_id={CALL_SID}"
+        )
+        assert _parameters(relay) == {"agent_session_id": CALL_SID}
+        assert app.errors == []
+
+
+class TestInboundCallCustomization:
+    @pytest.mark.asyncio
+    async def test_on_inbound_call_twiml_runs(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        app = _RealVoiceApp(monkeypatch)
+        customizer = AsyncMock(return_value=TwiMLOptions(welcome_greeting="Custom greeting"))
+        app.voice_channel.on_inbound_call_twiml(customizer)
+
+        relay = _relay(await app.call(_voice_webhook()))
+
+        customizer.assert_awaited_once()
+        assert customizer.await_args is not None
+        assert customizer.await_args.args[0].from_number == CALLER
+        assert relay.attrib["welcomeGreeting"] == "Custom greeting"
+        # Fields the callback leaves unset keep the host's values.
+        assert relay.attrib["url"].endswith(f"?agent_session_id={CALL_SID}")
+        assert _parameters(relay) == {"agent_session_id": CALL_SID}
+
+    @pytest.mark.asyncio
+    async def test_conversation_is_pre_created(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        app = _RealVoiceApp(monkeypatch, orchestrated=True)
+
+        relay = _relay(await app.call(_voice_webhook()))
+
+        app.create_conversation.assert_awaited_once()
+        assert app.create_conversation.await_args is not None
+        customer, agent = app.create_conversation.await_args.args[0]
+        assert (customer.type, customer.addresses[0].address) == ("CUSTOMER", CALLER)
+        assert (agent.type, agent.addresses[0].address) == ("AI_AGENT", CONFIGURED_NUMBER)
+        assert relay.attrib["conversationId"] == CONVERSATION_ID
+        assert "conversationConfiguration" not in relay.attrib
+        assert _parameters(relay)["agent_session_id"] == CALL_SID
+
+    @pytest.mark.asyncio
+    async def test_call_connects_when_pre_creation_fails(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _RealVoiceApp(monkeypatch, orchestrated=True)
+        app.create_conversation.side_effect = RuntimeError("unavailable")
+
+        relay = _relay(await app.call(_voice_webhook()))
+
+        app.create_conversation.assert_awaited_once()
+        assert relay.attrib["conversationConfiguration"] == CONFIGURATION_ID
+        assert "conversationId" not in relay.attrib
 
 
 # ---------------------------------------------------------------------------
