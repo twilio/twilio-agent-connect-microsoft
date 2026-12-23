@@ -67,6 +67,12 @@ graph LR
 
 - Account SID, Auth Token, API Key + Secret, a phone number, and a Conversation
   (Orchestrator) Configuration ID.
+- The agent only answers voice calls dialed to its own numbers; a call to any
+  other number is rejected. `TWILIO_PHONE_NUMBER` is the agent's number. If
+  more numbers route to this deployment, also set `TWILIO_PHONE_NUMBERS`
+  (comma-separated, e.g. `+15555550100,+15555550101`) before `make deploy`.
+  This enforcement needs `twilio-agent-connect-microsoft` 2.1.1 or later,
+  which `requirements.txt` pins.
 
 ### Sign in
 
@@ -248,6 +254,10 @@ just hitting a URL.
 - **`/twiml` returns 500 `{"error":"TWILIO_VOICE_PUBLIC_DOMAIN is not set"}`** —
   the agent was pushed without the voice domain. Re-run `make deploy` (it wires
   this after provision).
+
+- **Voice calls are rejected right away** — the dialed number isn't in
+  `TWILIO_PHONE_NUMBER` / `TWILIO_PHONE_NUMBERS`. Add it, then re-run
+  `make deploy`.
 
 - **SMS works but voice doesn't, or vice-versa** — `TWILIO_PHONE_NUMBER` and
   `TWILIO_CONVERSATION_CONFIGURATION_ID` point at different orchestrator

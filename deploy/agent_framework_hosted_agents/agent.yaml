@@ -41,8 +41,14 @@ environment_variables:
     value: ${TWILIO_API_KEY}
   - name: TWILIO_API_SECRET
     value: ${TWILIO_API_SECRET}                     # secret
+  # Inbound voice calls to any number not listed in TWILIO_PHONE_NUMBER /
+  # TWILIO_PHONE_NUMBERS are rejected. List every number routed to this agent:
+  # TWILIO_PHONE_NUMBER is the primary, TWILIO_PHONE_NUMBERS adds more
+  # (comma-separated, e.g. "+15555550100,+15555550101"; may be empty).
   - name: TWILIO_PHONE_NUMBER
     value: ${TWILIO_PHONE_NUMBER}
+  - name: TWILIO_PHONE_NUMBERS
+    value: ${TWILIO_PHONE_NUMBERS=}
   - name: TWILIO_CONVERSATION_CONFIGURATION_ID
     value: ${TWILIO_CONVERSATION_CONFIGURATION_ID}
   - name: TWILIO_LOG_LEVEL
